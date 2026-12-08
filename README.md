@@ -6,7 +6,7 @@ Authors: DeepSeek-V4.1-Flash🧙‍♂️, scillidan🤡
 
 ## Install
 
-```powershell
+```cmd
 scoop bucket add scripts https://github.com/scillidan/scoop-scripts
 scoop install scripts/clink-wd
 ```
