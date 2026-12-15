@@ -1,13 +1,25 @@
--- clink-wd - directory bookmarks for Clink (Windows, pure Lua, no subprocesses).
---
--- Authors: DeepSeek-V4.1-Flash🧙‍♂️, scillidan🤡
+-- Directory bookmarks for Clink (Windows, pure Lua).
+
+-- Set either to false to disable; alignment needs a monospace font.
+local ALIGN_COLUMNS = true
+local SORT_POINTS = true
 
 local DB = path.join(os.getenv("USERPROFILE") or os.getenv("HOME") or ".", ".clink-wd")
 
 -- Words each subcommand accepts after its own name; `path` is special-cased.
-local MAXARGS = { add = 2, rm = 1, list = 0, show = 1, clean = 0, rename = 2, help = 0 }
+local MAXARGS = { add = 2, rm = 1, list = 0, show = 1, clean = 0, rename = 2, fzf = 0, help = 0 }
 
 -- Storage
+local function sort_points(list)
+    table.sort(list, function(a, b)
+        local x, y = clink.lower(a.name), clink.lower(b.name)
+        if x == y then
+            return a.name < b.name
+        end
+        return x < y
+    end)
+end
+
 local function load_points()
     local list = {}
     local file = io.open(DB, "r")
@@ -15,25 +27,70 @@ local function load_points()
         return list
     end
     for line in file:lines() do
-        local name, dir = line:match("^([^|]+)|(.+)$")
+        -- Legacy "name|path" lines are read too; normalize_db() migrates them.
+        local name, dir = line:match("^([^\t|]+)[\t|](.+)$")
         if name then
-            list[#list + 1] = { name = name, path = dir }
+            list[#list + 1] = { name = (name:gsub("%s+$", "")), path = dir }
         end
     end
     file:close()
+    if SORT_POINTS then
+        sort_points(list)
+    end
     return list
 end
 
-local function save_points(list)
+-- #name is also its display width: add() restricts names to [%w_-]+.
+local function db_lines(list)
+    local width = 0
+    if ALIGN_COLUMNS then
+        for _, point in ipairs(list) do
+            width = math.max(width, #point.name)
+        end
+    end
+    local lines = {}
+    for _, point in ipairs(list) do
+        lines[#lines + 1] = point.name .. string.rep(" ", width - #point.name) ..
+            "\t" .. point.path
+    end
+    return lines
+end
+
+local function write_db(lines)
     local file = io.open(DB, "w")
     if not file then
         return false
     end
-    for _, point in ipairs(list) do
-        file:write(point.name, "|", point.path, "\n")
+    for _, line in ipairs(lines) do
+        file:write(line, "\n")
     end
     file:close()
     return true
+end
+
+local function save_points(list)
+    if SORT_POINTS then
+        sort_points(list)
+    end
+    return write_db(db_lines(list))
+end
+
+local function normalize_db()
+    local file = io.open(DB, "r")
+    local current = file and file:read("*a") or ""
+    if file then
+        file:close()
+    end
+    local list = load_points()
+    local lines = db_lines(list)
+    local wanted = table.concat(lines, "\n")
+    if wanted ~= "" then
+        wanted = wanted .. "\n"
+    end
+    if current ~= wanted then
+        write_db(lines)
+    end
+    return list
 end
 
 local function find_point(list, name)
@@ -87,6 +144,7 @@ local HELP = {
     "  wd add [point] [path]   add cwd (or path) as a point",
     "  wd rm <point>           remove a point",
     "  wd list                 list all points",
+    "  wd fzf                  pick a point with fzf and jump to it",
     "  wd show <point>         show a point's path",
     "  wd path <point>         print the path only",
     "  wd clean                drop points whose path no longer exists",
@@ -96,8 +154,8 @@ local HELP = {
 }
 
 local function dispatch(argv)
+    local list = normalize_db()
     local sub = clink.lower(argv[1] or "")
-    local list = load_points()
 
     -- `wd path` may be piped or redirected: keep the rest of the line intact.
     if sub == "path" then
@@ -129,6 +187,13 @@ local function dispatch(argv)
 
     if sub == "help" then
         return output(HELP)
+    end
+
+    if sub == "fzf" then
+        argv[1] = wd_fzf_pick(DB) or ""
+        if argv[1] == "" then
+            return output({})
+        end
     end
 
     if sub == "list" then
@@ -265,8 +330,8 @@ clink.onfilterinput(onfilterinput)
 clink.argmatcher("wd")
     :addarg({ function()
         local choices = { "path" }
-        for name in pairs(MAXARGS) do
-            choices[#choices + 1] = name
+        for sub in pairs(MAXARGS) do
+            choices[#choices + 1] = sub
         end
         for _, name in ipairs(point_names()) do
             choices[#choices + 1] = name
