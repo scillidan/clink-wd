@@ -16,5 +16,5 @@ scoop install scripts/clink-wd
 Set `CLINK_WD_DATA` to a file path to override the points database (default `%USERPROFILE%\.clink-wd`):
 
 ```cmd
-set CLINK_WD_DATA=%LOCALAPPDATA%\clink-wd\points
+set "CLINK_WD_DATA=%USERPROFILE%\.local\share\clink-wd\points"
 ```
