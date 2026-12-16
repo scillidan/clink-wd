@@ -4,7 +4,10 @@
 local ALIGN_COLUMNS = true
 local SORT_POINTS = true
 
-local DB = path.join(os.getenv("USERPROFILE") or os.getenv("HOME") or ".", ".clink-wd")
+local DB = os.getenv("CLINK_WD_DATA")
+if not DB or DB == "" then
+    DB = path.join(os.getenv("USERPROFILE") or os.getenv("HOME") or ".", ".clink-wd")
+end
 
 -- Words each subcommand accepts after its own name; `path` is special-cased.
 local MAXARGS = { add = 2, rm = 1, list = 0, show = 1, clean = 0, rename = 2, fzf = 0, help = 0 }
