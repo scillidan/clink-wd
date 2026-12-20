@@ -59,7 +59,23 @@ local function db_lines(list)
     return lines
 end
 
+local function ensure_dir(dir)
+    if os.isdir(dir) then
+        return true
+    end
+    local parent = dir:match("^(.*)[/\\][^/\\]+$")
+    if parent and parent ~= dir and not parent:match("^%a:$") then
+        ensure_dir(parent)
+    end
+    os.mkdir(dir)
+    return os.isdir(dir)
+end
+
 local function write_db(lines)
+    local parent = DB:match("^(.*)[/\\][^/\\]*$")
+    if parent and parent ~= "" then
+        ensure_dir(parent)
+    end
     local file = io.open(DB, "w")
     if not file then
         return false
