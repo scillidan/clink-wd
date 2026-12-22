@@ -3,6 +3,7 @@
 -- fzf reads UTF-8; cmd's default code page garbles non-ASCII point names.
 -- luacheck: globals wd_fzf_pick
 function wd_fzf_pick(db)
+    db = db:gsub("/", "\\") -- CMD's type does not accept forward slashes in paths.
     local r = io.popen("2>nul chcp")
     local line = r and r:read()
     local prev = line and line:match("%d+")
